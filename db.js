@@ -4,7 +4,7 @@
 import { firebaseConfig } from './firebase-config.js';
 
 export const DEMO = !firebaseConfig.apiKey;
-export const TOTAL = 300;
+export const TOTAL = 500;
 const MAX_POR_PEDIDO = 60;
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.0';
 
@@ -99,7 +99,7 @@ export async function createRequest({ name, phone, numbers }) {
   name = String(name || '').trim().replace(/\s+/g, ' ');
   phone = String(phone || '').replace(/\D/g, '');
   const nums = [...new Set(numbers.map(Number))].sort((a, b) => a - b);
-  if (name.length < 3 || name.length > 60) throw new Error('Informe seu nome (3 a 60 letras).');
+  if (name.length < 2 || name.length > 60) throw new Error('Informe seu nome (2 a 60 letras).');
   if (phone.length < 10 || phone.length > 11) throw new Error('Telefone inválido. Use DDD + número.');
   if (!nums.length) throw new Error('Escolha pelo menos 1 número.');
   if (nums.length > MAX_POR_PEDIDO) throw new Error(`Máximo de ${MAX_POR_PEDIDO} números por pedido.`);

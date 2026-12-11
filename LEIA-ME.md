@@ -1,6 +1,6 @@
 # 🎟️ Site de Rifa (GitHub Pages + Firebase)
 
-300 números · 1 número = R$ 5,00 · 3 números = R$ 10,00
+500 números · 1 número = R$ 5,00 · 3 números = R$ 10,00
 
 - **GitHub Pages** hospeda as páginas (grátis).
 - **Firebase Realtime Database** guarda os pedidos e avisa todos os celulares na hora (grátis).
@@ -32,7 +32,7 @@ Enquanto o Firebase não estiver configurado, o site roda em **modo demonstraç�
 > Os nomes e telefones ficam no Firebase, nunca no GitHub.
 
 ## Funções
-**Cliente:** grade com os 300 números ao vivo (nome de quem comprou, telefone oculto), escolha manual ou 🎲 aleatória,
+**Cliente:** grade com os 500 números ao vivo (nome de quem comprou, telefone oculto), escolha manual ou 🎲 aleatória,
 pedido com nome + WhatsApp, acompanhamento dos próprios pedidos, sorteio ao vivo, 📸 Printar (imagem PNG) e 🖨️ Imprimir.
 
 **Admin:** aprovar/recusar pedidos, cancelar participantes, telefone completo com link pro WhatsApp,

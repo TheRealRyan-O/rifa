@@ -25,7 +25,7 @@ function countStatus(numbers) {
   return c;
 }
 
-// Desenha a grade de 300 números
+// Desenha a grade de 500 números
 function renderGrid(el, numbers, opts = {}) {
   const { selected = new Set(), winners = new Set(), mine = new Set() } = opts;
   el.innerHTML = numbers.map(x => {
