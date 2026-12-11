@@ -174,8 +174,9 @@ export async function runDraw(numbersArr) {
 
 export async function backupAndReset() {
   const backup = {
+    // "status" não entra: é cópia de "requests" e as regras não deixam ler a lista inteira
     numbers: await B.get('numbers'), requests: await B.get('requests'),
-    status: await B.get('status'), draws: await B.get('draws'), exportedAt: new Date().toISOString(),
+    draws: await B.get('draws'), exportedAt: new Date().toISOString(),
   };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));

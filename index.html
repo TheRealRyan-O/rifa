@@ -145,7 +145,11 @@ $('grid').addEventListener('click', e => {
     $('info').innerHTML = `Número <b>${n}</b> ${selected.has(n) ? 'adicionado ao' : 'removido do'} seu pedido.`;
     render();
   } else {
-    $('info').innerHTML = `Número <b>${n}</b> — <b>${esc(x.name)}</b> · ${esc(x.phone)} · ${STATUS_TXT[x.s]}`;
+    showModal(`
+      <div class="modal-num ${x.s}">${String(n).padStart(3, '0')}</div>
+      <div class="modal-name">${esc(x.name)}</div>
+      <div class="modal-phone">${esc(x.phone)}</div>
+      <span class="badge ${x.s === 'sold' ? 'approved' : 'pending'}">${STATUS_TXT[x.s]}</span>`);
   }
 });
 $('chips').addEventListener('click', e => {

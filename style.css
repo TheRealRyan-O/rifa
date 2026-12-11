@@ -84,3 +84,13 @@ th{color:var(--muted);font-weight:600}
 .demo-bar{background:#b45309;color:#fff;text-align:center;padding:8px 12px;font-size:.9rem;font-weight:600}
 @media print{.demo-bar{display:none!important}}
 .badge:empty{display:none}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 22px 22px;width:100%;max-width:340px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.modal-x{position:absolute;top:10px;right:10px;background:transparent;font-size:1.1rem;padding:6px 10px}
+.modal-num{display:inline-block;font-size:2.6rem;font-weight:900;padding:6px 18px;border-radius:14px;background:var(--free);color:var(--freeText);margin-bottom:12px}
+.modal-num.pending{background:var(--pending);color:#1f2937}
+.modal-num.sold{background:var(--sold);color:#fff}
+.modal-name{font-size:1.35rem;font-weight:800;margin-bottom:4px;word-break:break-word}
+.modal-phone{font-size:1.1rem;color:var(--muted);margin-bottom:12px;letter-spacing:.5px}
+.btn-wa{display:block;margin-top:16px;background:#22c55e;color:#052e16;font-weight:800;padding:12px;border-radius:10px;text-decoration:none}
+@media print{.modal-bg{display:none!important}}

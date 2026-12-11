@@ -114,3 +114,15 @@ function rollTo(el, pool, final, ms = 3000) {
     requestAnimationFrame(tick);
   });
 }
+
+// Janela (popup) que abre por cima da tela. Fecha no ✕, clicando fora ou com Esc.
+function showModal(html) {
+  closeModal();
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg'; bg.id = 'modalBg';
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><button class="modal-x" aria-label="Fechar">✕</button>${html}</div>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.modal-x')) closeModal(); });
+  document.body.appendChild(bg);
+}
+function closeModal() { const m = document.getElementById('modalBg'); if (m) m.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });

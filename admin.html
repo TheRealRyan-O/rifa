@@ -48,7 +48,7 @@
           </div>
         </div>
         <div class="grid" id="grid"></div>
-        <div class="info" id="info">Clique em um número ocupado para ver os dados completos.</div>
+        <div class="info" id="info">Clique em um número ocupado para ver nome e telefone de quem comprou.</div>
       </div>
 
       <div class="card no-print">
@@ -223,8 +223,16 @@ document.addEventListener('click', async e => {
 $('grid').addEventListener('click', e => {
   const cell = e.target.closest('.num'); if (!cell) return;
   const x = state.numbers[+cell.dataset.n - 1];
-  $('info').innerHTML = x.s === 'free' ? `Número <b>${x.n}</b> — disponível.`
-    : `Número <b>${x.n}</b> — <b>${esc(x.name)}</b> · ${fullPhone(x.req) || esc(x.phone)} · ${STATUS_TXT[x.s]}`;
+  if (x.s === 'free') return showModal(`<div class="modal-num">${pad(x.n)}</div><p class="muted">Número disponível.</p>`);
+  const r = reqById(x.req);
+  const tel = r ? r.phone : '';
+  showModal(`
+    <div class="modal-num ${x.s}">${pad(x.n)}</div>
+    <div class="modal-name">${esc(x.name)}</div>
+    <div class="modal-phone">${tel ? fmtPhone(tel) : esc(x.phone)}</div>
+    <span class="badge ${x.s === 'sold' ? 'approved' : 'pending'}">${STATUS_TXT[x.s]}</span>
+    ${r ? `<p class="muted" style="margin:12px 0 0">Pedido: ${r.numbers.map(pad).join(', ')} · ${BRL(r.total)}</p>` : ''}
+    ${tel ? `<a class="btn-wa" href="${wa(tel)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : ''}`);
 });
 
 $('btnPrint').onclick = () => state.numbers && exportPNG(state);
@@ -245,8 +253,13 @@ $('btnDraw').onclick = async () => {
 
 $('btnReset').onclick = async () => {
   if (!confirm('Tem certeza? Isso apaga TODOS os pedidos e sorteios.')) return;
-  if (prompt('Digite ZERAR para confirmar') !== 'ZERAR') return;
-  try { await backupAndReset(); toast('Rifa zerada. Backup baixado.'); } catch (err) { toast(err.message); }
+  const typed = prompt('Digite ZERAR para confirmar');
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== 'ZERAR') return toast('Não zerou: era preciso digitar ZERAR.');
+  $('btnReset').disabled = true;
+  try { await backupAndReset(); toast('✔ Rifa zerada. Um backup foi baixado no seu computador.', 5000); }
+  catch (err) { toast('Erro ao zerar: ' + err.message, 6000); }
+  finally { $('btnReset').disabled = false; }
 };
 </script>
 </body>
