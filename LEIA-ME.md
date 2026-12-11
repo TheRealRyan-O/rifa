@@ -1,37 +1,43 @@
-# 🎟️ Site de Rifa
+# 🎟️ Site de Rifa (GitHub Pages + Firebase)
 
 300 números · 1 número = R$ 5,00 · 3 números = R$ 10,00
 
-## Como rodar
-Precisa do Node.js (18 ou mais novo). Nenhuma instalação extra.
+- **GitHub Pages** hospeda as páginas (grátis).
+- **Firebase Realtime Database** guarda os pedidos e avisa todos os celulares na hora (grátis).
 
-```
-node server.js
-```
+Enquanto o Firebase não estiver configurado, o site roda em **modo demonstração**
+(dados só no seu navegador; admin entra com qualquer e-mail e senha `admin123`).
 
-- Painel do cliente: http://localhost:3000
-- Painel do admin: http://localhost:3000/admin — senha padrão `admin123`
+## Passo a passo do Firebase (uma vez só)
+1. Acesse https://console.firebase.google.com → **Adicionar projeto** (pode desligar o Google Analytics).
+2. Menu **Build → Realtime Database → Criar banco de dados** → escolha a localização → **Iniciar no modo bloqueado**.
+3. Menu **Build → Authentication → Vamos começar → E-mail/senha → Ativar**.
+   Depois, aba **Users → Adicionar usuário**: coloque o e-mail e a senha do admin.
+4. **Realtime Database → aba Regras**: apague tudo, cole o conteúdo de `database.rules.json`,
+   troque as 4 ocorrências de `SEU-EMAIL@gmail.com` pelo e-mail do admin e clique em **Publicar**.
+5. **⚙️ Configurações do projeto → Seus apps → ícone Web `</>`** → registre o app →
+   copie os valores do `firebaseConfig` para o arquivo `firebase-config.js`.
+6. **Authentication → Settings → Domínios autorizados → Adicionar domínio**: `SEU-USUARIO.github.io`.
 
-Para trocar a senha (PowerShell):
-```
-$env:ADMIN_PASSWORD="minhaSenhaForte"; node server.js
-```
+## Colocar no ar no GitHub Pages
+1. Envie estes arquivos para um repositório no GitHub.
+2. No repositório: **Settings → Pages → Branch: `main` / `(root)` → Save**.
+3. Em 1–2 minutos o site fica em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`
+   - Clientes: `.../NOME-DO-REPO/`
+   - Admin: `.../NOME-DO-REPO/admin.html`
+
+> GitHub Pages grátis exige repositório **público**. Não tem problema: o código não contém senhas
+> (a configuração do Firebase é pública por natureza; quem protege os dados são as regras do passo 4).
+> Os nomes e telefones ficam no Firebase, nunca no GitHub.
 
 ## Funções
-**Cliente**
-- Vê os 300 números em tempo real: disponíveis, reservados e comprados, com o nome de quem comprou (telefone oculto, só aparecem os 2 últimos dígitos).
-- Escolhe números tocando na grade ou com 🎲 aleatório (1, 3 ou quantidade livre).
-- Envia o pedido com nome + WhatsApp → fica "reservado" até o admin aprovar.
-- Acompanha o status dos seus pedidos e vê o sorteio ao vivo.
-- 📸 Printar: baixa uma imagem PNG com os números disponíveis e comprados. 🖨️ Imprimir: versão para impressora.
+**Cliente:** grade com os 300 números ao vivo (nome de quem comprou, telefone oculto), escolha manual ou 🎲 aleatória,
+pedido com nome + WhatsApp, acompanhamento dos próprios pedidos, sorteio ao vivo, 📸 Printar (imagem PNG) e 🖨️ Imprimir.
 
-**Admin**
-- Aprova ou recusa pedidos (recusar libera os números). Pode cancelar participantes aprovados.
-- Vê telefone completo com link para WhatsApp, valor arrecadado e a receber.
-- 🎲 Rodar sorteio entre os números comprados (aprovados), com animação que aparece também para os clientes.
-- Histórico de sorteios, printar, imprimir e zerar a rifa (salva backup).
+**Admin:** aprovar/recusar pedidos, cancelar participantes, telefone completo com link pro WhatsApp,
+valor arrecadado e a receber, 🎲 sorteio entre números aprovados, histórico, printar e zerar rifa (baixa backup antes).
 
-Os dados ficam salvos em `data.json`.
-
-## Colocar na internet
-Para outras pessoas acessarem, hospede em um serviço que rode Node.js (ex.: Render, Railway, uma VPS) ou, para testar na sua rede, use o IP do computador: `http://SEU-IP:3000`.
+## Segurança (regras do banco)
+- Qualquer pessoa vê os números, nomes e telefone mascarado — nunca o telefone completo.
+- Cliente só consegue **criar** reservas em números livres; não altera nem apaga nada de ninguém.
+- Só o e-mail do admin aprova, recusa, sorteia e zera.

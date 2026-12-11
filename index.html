@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rifa — Escolha seus números</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="demoBar" class="demo-bar hidden">⚠️ Modo demonstração: o Firebase ainda não foi configurado. Os dados ficam só neste navegador.</div>
 <header class="top">
   <div>
     <h1>🎟️ Rifa</h1>
@@ -35,7 +36,7 @@
         <button onclick="window.print()">🖨️ Imprimir</button>
       </div>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="grid" id="grid"><span class="muted">Carregando números...</span></div>
     <div class="info" id="info">Toque nos números livres para escolher. Toque em um número ocupado para ver de quem é.</div>
   </section>
 
@@ -70,36 +71,47 @@
   </aside>
 </main>
 
-<script src="/common.js"></script>
-<script>
-let state = null;
-const selected = new Set();
-const myIds = JSON.parse(localStorage.getItem('rifa_meus') || '[]');
-let myReqs = [];
-let sending = false;
+<script src="common.js"></script>
+<script type="module">
+import { DEMO, TOTAL, onNumbers, onDraws, onStatus, createRequest } from './db.js';
 
 const $ = id => document.getElementById(id);
+if (DEMO) $('demoBar').classList.remove('hidden');
 
-connectLive('/api/events', s => {
-  const prevDraws = state ? state.draws.length : null;
-  state = s;
-  // remove da seleção números que outra pessoa pegou
+const state = { total: TOTAL, numbers: null, draws: [] };
+const selected = new Set();
+const myIds = JSON.parse(localStorage.getItem('rifa_meus') || '[]');
+const myReqs = {};          // id -> status do pedido
+let sending = false, animating = false, drawsLoaded = false;
+
+// ---- tempo real ----
+onNumbers(nums => {
+  state.numbers = nums;
   const lost = [];
-  for (const n of selected) if (state.numbers[n - 1].s !== 'free') { selected.delete(n); lost.push(n); }
+  for (const n of selected) if (nums[n - 1].s !== 'free') { selected.delete(n); lost.push(n); }
   if (lost.length && !sending) toast(`Os números ${lost.join(', ')} acabaram de ser ocupados por outra pessoa.`);
   render();
-  refreshMine();
-  if (prevDraws !== null && s.draws.length > prevDraws) showDraw(s.draws[s.draws.length - 1], true);
-  else showDraw(s.draws[s.draws.length - 1], false);
 });
+onDraws(draws => {
+  const isNew = drawsLoaded && draws.length > state.draws.length;
+  state.draws = draws; drawsLoaded = true;
+  if (state.numbers) render();
+  showDraw(draws[draws.length - 1], isNew);
+});
+function watchMine(id) {
+  onStatus(id, st => { if (st) myReqs[id] = st; else delete myReqs[id]; renderMine(); render(); });
+}
+myIds.forEach(watchMine);
 
+// ---- tela ----
 function render() {
+  if (!state.numbers) return;
   const c = countStatus(state.numbers);
   $('stats').innerHTML = `
     <div class="stat"><b>${c.free}</b><span>Disponíveis</span></div>
     <div class="stat"><b>${c.pending}</b><span>Reservados</span></div>
     <div class="stat"><b>${c.sold}</b><span>Comprados</span></div>`;
-  const mine = new Set(myReqs.filter(r => r.status !== 'rejected').flatMap(r => r.numbers));
+  const mine = new Set(Object.values(myReqs).filter(r => r.status !== 'rejected').flatMap(r => r.numbers));
   renderGrid($('grid'), state.numbers, { selected, mine, winners: new Set(state.draws.map(d => d.number)) });
   renderCart();
 }
@@ -115,8 +127,18 @@ function renderCart() {
   $('hint').textContent = q % 3 === 2 ? '💡 Escolha mais 1 número: 3 saem pelo mesmo preço de 2 (R$ 10,00)!' : '';
 }
 
+function renderMine() {
+  const list = myIds.slice().reverse().map(id => myReqs[id]).filter(Boolean);
+  $('mine').innerHTML = list.map(r => `
+    <div class="req">
+      <div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b><span class="badge ${r.status}">${REQ_TXT[r.status]}</span></div>
+      <div>Números: ${r.numbers.map(n => String(n).padStart(3, '0')).join(', ')}</div>
+      <div class="muted">${BRL(r.total)} · ${new Date(r.createdAt).toLocaleString('pt-BR')}</div>
+    </div>`).join('') || '<span class="muted">Você ainda não fez pedidos neste aparelho.</span>';
+}
+
 $('grid').addEventListener('click', e => {
-  const cell = e.target.closest('.num'); if (!cell || !state) return;
+  const cell = e.target.closest('.num'); if (!cell || !state.numbers) return;
   const n = +cell.dataset.n, x = state.numbers[n - 1];
   if (x.s === 'free') {
     selected.has(n) ? selected.delete(n) : selected.add(n);
@@ -132,7 +154,7 @@ $('chips').addEventListener('click', e => {
 });
 
 function pickRandom(q) {
-  if (!state) return;
+  if (!state.numbers) return;
   const free = state.numbers.filter(x => x.s === 'free').map(x => x.n);
   if (!free.length) return toast('Não há mais números disponíveis.');
   q = Math.max(1, Math.min(q, free.length, 60));
@@ -145,7 +167,7 @@ $('r1').onclick = () => pickRandom(1);
 $('r3').onclick = () => pickRandom(3);
 $('rN').onclick = () => pickRandom(+$('qty').value || 1);
 $('btnClear').onclick = () => { selected.clear(); render(); };
-$('btnPrint').onclick = () => state && exportPNG(state);
+$('btnPrint').onclick = () => state.numbers && exportPNG(state);
 
 $('phone').addEventListener('input', e => {
   const d = e.target.value.replace(/\D/g, '').slice(0, 11);
@@ -160,50 +182,25 @@ $('phone').value = localStorage.getItem('rifa_tel') || '';
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if (!selected.size) return showMsg('Escolha pelo menos 1 número.', false);
-  $('btnSend').disabled = true;
-  sending = true;
+  $('btnSend').disabled = true; sending = true;
   try {
-    const r = await fetch('/api/requests', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('name').value, phone: $('phone').value, numbers: [...selected] }),
-    });
-    const data = await r.json();
-    if (!r.ok) {
-      (data.taken || []).forEach(n => selected.delete(n));
-      render();
-      return showMsg(data.error, false);
-    }
+    const data = await createRequest({ name: $('name').value, phone: $('phone').value, numbers: [...selected] });
     myIds.push(data.id);
     localStorage.setItem('rifa_meus', JSON.stringify(myIds));
     localStorage.setItem('rifa_nome', $('name').value);
     localStorage.setItem('rifa_tel', $('phone').value);
-    selected.clear();
+    watchMine(data.id);
+    selected.clear(); render();
     showMsg(`✅ Pedido enviado! Números ${data.numbers.join(', ')} — total ${BRL(data.total)}. Aguarde a aprovação do administrador.`, true);
-    refreshMine();
-  } catch { showMsg('Erro de conexão. Tente de novo.', false); }
-  finally { $('btnSend').disabled = false; sending = false; }
+  } catch (err) {
+    (err.taken || []).forEach(n => selected.delete(n));
+    render();
+    showMsg(err.message, false);
+  } finally { $('btnSend').disabled = false; sending = false; }
 });
 
 function showMsg(t, ok) { $('msg').innerHTML = `<div class="msg ${ok ? 'good' : 'err'}">${esc(t)}</div>`; }
 
-let refreshing = false;
-async function refreshMine() {
-  if (!myIds.length || refreshing) return;
-  refreshing = true;
-  try {
-    const res = await Promise.all(myIds.map(id => fetch('/api/requests/' + id).then(r => r.ok ? r.json() : null).catch(() => null)));
-    myReqs = res.filter(Boolean).reverse();
-    $('mine').innerHTML = myReqs.map(r => `
-      <div class="req">
-        <div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b><span class="badge ${r.status}">${REQ_TXT[r.status]}</span></div>
-        <div>Números: ${r.numbers.map(n => String(n).padStart(3, '0')).join(', ')}</div>
-        <div class="muted">${BRL(r.total)} · ${new Date(r.createdAt).toLocaleString('pt-BR')}</div>
-      </div>`).join('') || '<span class="muted">Nenhum pedido encontrado.</span>';
-    render();
-  } finally { refreshing = false; }
-}
-
-let animating = false;
 async function showDraw(d, animate) {
   if (animating && !animate) return;
   const b = $('drawBanner');
@@ -213,11 +210,11 @@ async function showDraw(d, animate) {
   if (animate) {
     animating = true;
     $('drawWho').textContent = 'Sorteando...';
-    const pool = state.numbers.filter(x => x.s === 'sold').map(x => x.n);
+    const pool = (state.numbers || []).filter(x => x.s === 'sold').map(x => x.n);
     await rollTo($('drawNum'), pool.length ? pool : [d.number], d.number);
     animating = false;
     $('drawWho').textContent = `${d.name} · ${d.phone}`;
-    const mine = myReqs.some(r => r.status === 'approved' && r.numbers.includes(d.number));
+    const mine = myIds.includes(d.req);
     toast(mine ? '🎉 PARABÉNS! Seu número foi sorteado!' : `Número ${d.number} sorteado: ${d.name}`, 6000);
   }
 }

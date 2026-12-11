@@ -81,3 +81,6 @@ th{color:var(--muted);font-weight:600}
   .legend{color:#000}
   .legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact;border:1px solid #000}
 }
+.demo-bar{background:#b45309;color:#fff;text-align:center;padding:8px 12px;font-size:.9rem;font-weight:600}
+@media print{.demo-bar{display:none!important}}
+.badge:empty{display:none}
