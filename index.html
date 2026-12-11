@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rifa — Escolha seus números</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">⚠️ Modo demonstração: o Firebase ainda não foi configurado. Os dados ficam só neste navegador.</div>
@@ -42,6 +42,11 @@
 
   <aside class="card side stack">
     <h2>🛒 Seu pedido</h2>
+    <label for="typed" class="muted" style="margin-bottom:-6px">Já sabe os números? Digite aqui:</label>
+    <div class="row">
+      <input id="typed" placeholder="Ex.: 5, 17, 300" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0">
+      <button id="btnAdd" class="primary">➕ Adicionar</button>
+    </div>
     <div class="row">
       <button id="r1">🎲 1 aleatório</button>
       <button id="r3">🎲 3 aleatórios</button>
@@ -71,9 +76,9 @@
   </aside>
 </main>
 
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script type="module">
-import { DEMO, TOTAL, onNumbers, onDraws, onStatus, createRequest } from './db.js?v=5';
+import { DEMO, TOTAL, onNumbers, onDraws, onStatus, createRequest } from './db.js?v=6';
 
 const $ = id => document.getElementById(id);
 if (DEMO) $('demoBar').classList.remove('hidden');
@@ -171,6 +176,24 @@ $('r1').onclick = () => pickRandom(1);
 $('r3').onclick = () => pickRandom(3);
 $('rN').onclick = () => pickRandom(+$('qty').value || 1);
 $('btnClear').onclick = () => { selected.clear(); render(); };
+function addTyped() {
+  if (!state.numbers) return;
+  const nums = [...new Set($('typed').value.split(/[^0-9]+/).filter(Boolean).map(Number))];
+  if (!nums.length) return toast('Digite os números separados por vírgula ou espaço. Ex.: 5, 17, 300');
+  const invalid = nums.filter(n => n < 1 || n > TOTAL);
+  const taken = nums.filter(n => n >= 1 && n <= TOTAL && state.numbers[n - 1].s !== 'free');
+  const ok = nums.filter(n => n >= 1 && n <= TOTAL && state.numbers[n - 1].s === 'free');
+  ok.forEach(n => selected.add(n));
+  render();
+  const msgs = [];
+  if (ok.length) msgs.push(`✔ Adicionado: ${ok.join(', ')}`);
+  if (taken.length) msgs.push(`Já ocupado: ${taken.join(', ')}`);
+  if (invalid.length) msgs.push(`Não existe (vai de 1 a ${TOTAL}): ${invalid.join(', ')}`);
+  toast(msgs.join(' · '), taken.length || invalid.length ? 5000 : 2500);
+  $('typed').value = taken.concat(invalid).join(', ');
+}
+$('btnAdd').onclick = addTyped;
+$('typed').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
 $('btnPrint').onclick = () => state.numbers && exportPNG(state);
 
 $('phone').addEventListener('input', e => {
