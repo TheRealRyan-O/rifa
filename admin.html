@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Rifa — Painel do Administrador</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">⚠️ Modo demonstração: Firebase não configurado. Entre com qualquer e-mail e a senha <b>admin123</b>.</div>
@@ -92,10 +92,10 @@
   </main>
 </div>
 
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script type="module">
 import { DEMO, TOTAL, onAuth, adminLogin, adminLogout, onNumbers, onDraws, onRequests,
-         approve, reject, runDraw, backupAndReset } from './db.js?v=4';
+         approve, reject, editRequest, deleteRequest, runDraw, backupAndReset } from './db.js?v=5';
 
 const $ = id => document.getElementById(id);
 if (DEMO) $('demoBar').classList.remove('hidden');
@@ -162,6 +162,7 @@ function render() {
       <div class="row" style="justify-content:space-between;margin-top:8px">
         <span class="muted">${new Date(r.createdAt).toLocaleString('pt-BR')}</span>
         <div class="row">
+          <button data-act="edit" data-id="${r.id}">✏️ Editar</button>
           <button class="danger" data-act="reject" data-id="${r.id}">Recusar</button>
           <button class="ok" data-act="approve" data-id="${r.id}">✔ Aprovar cadastro</button>
         </div>
@@ -174,7 +175,7 @@ function render() {
   $('rejected').innerHTML = rejected.length ? rejected.map(r => `
     <div class="req"><b>${esc(r.name)}</b> · ${fmtPhone(r.phone)}<br>
       <span class="muted">${r.numbers.map(pad).join(', ')} · ${BRL(r.total)}</span>
-      <div style="margin-top:6px"><button data-act="approve" data-id="${r.id}">Reativar e aprovar</button></div>
+      <div class="row" style="margin-top:6px"><button data-act="approve" data-id="${r.id}">Reativar e aprovar</button><button class="danger" data-act="delete" data-id="${r.id}">🗑 Excluir</button></div>
     </div>`).join('') : '<span class="muted">Nenhum.</span>';
 
   const h = state.draws.slice().reverse();
@@ -204,19 +205,49 @@ function renderApproved() {
       <td><a href="${wa(r.phone)}" target="_blank" rel="noopener" style="color:#4ade80">${fmtPhone(r.phone)}</a></td>
       <td>${r.numbers.map(pad).join(', ')}</td>
       <td>${BRL(r.total)}</td>
-      <td><button class="danger" data-act="reject" data-id="${r.id}" style="padding:5px 9px;font-size:.8rem">Cancelar</button></td>
+      <td style="white-space:nowrap"><button data-act="edit" data-id="${r.id}" style="padding:5px 9px;font-size:.8rem">✏️ Editar</button>
+        <button class="danger" data-act="reject" data-id="${r.id}" style="padding:5px 9px;font-size:.8rem">Cancelar</button></td>
     </tr>`).join('') || `<tr><td colspan="5" class="muted">Nenhum participante aprovado.</td></tr>`);
 }
 $('search').addEventListener('input', renderApproved);
 
+function openEdit(id) {
+  const r = reqById(id); if (!r) return toast('Pedido não encontrado.');
+  showModal(`
+    <h2 style="margin-top:0">✏️ Editar pedido</h2>
+    <label class="muted">Nome</label><input id="edName" value="${esc(r.name)}">
+    <label class="muted">Telefone</label><input id="edPhone" value="${esc(r.phone)}" inputmode="tel">
+    <label class="muted">Números (separe por vírgula)</label><input id="edNums" value="${r.numbers.join(', ')}">
+    <p class="muted" id="edInfo" style="margin:6px 0 12px">Total: ${BRL(r.total)}</p>
+    <div class="row" style="justify-content:space-between">
+      <button class="danger" data-act="delete" data-id="${id}">🗑 Excluir pedido</button>
+      <button class="ok" id="edSave">Salvar</button>
+    </div>`);
+  const nums = () => $('edNums').value.split(/[^0-9]+/).filter(Boolean).map(Number);
+  $('edNums').addEventListener('input', () => { const q = new Set(nums()).size; $('edInfo').textContent = `${q} número(s) · Total: ${BRL(PRICE(q))}`; });
+  $('edSave').onclick = async () => {
+    $('edSave').disabled = true;
+    try {
+      await editRequest(id, { name: $('edName').value, phone: $('edPhone').value, numbers: nums() });
+      closeModal(); toast('✔ Pedido atualizado');
+    } catch (err) { toast(err.message, 5000); $('edSave').disabled = false; }
+  };
+}
+
 document.addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const { act, id } = b.dataset;
+  if (act === 'edit') return openEdit(id);
   if (act === 'reject' && !confirm('Recusar/cancelar este pedido? Os números voltam a ficar disponíveis.')) return;
+  if (act === 'delete') {
+    const r = reqById(id);
+    if (!confirm(`Excluir de vez o pedido de ${r ? r.name : 'esta pessoa'}? Os números ficam livres e o pedido some da lista.`)) return;
+  }
   b.disabled = true;
   try {
-    await (act === 'approve' ? approve(id) : reject(id));
-    toast(act === 'approve' ? '✔ Cadastro aprovado' : 'Pedido recusado');
+    if (act === 'approve') { await approve(id); toast('✔ Cadastro aprovado'); }
+    else if (act === 'reject') { await reject(id); toast('Pedido recusado'); }
+    else if (act === 'delete') { await deleteRequest(id); closeModal(); toast('🗑 Pedido excluído'); }
   } catch (err) { toast(err.message); b.disabled = false; }
 });
 
@@ -232,7 +263,8 @@ $('grid').addEventListener('click', e => {
     <div class="modal-phone">${tel ? fmtPhone(tel) : esc(x.phone)}</div>
     <span class="badge ${x.s === 'sold' ? 'approved' : 'pending'}">${STATUS_TXT[x.s]}</span>
     ${r ? `<p class="muted" style="margin:12px 0 0">Pedido: ${r.numbers.map(pad).join(', ')} · ${BRL(r.total)}</p>` : ''}
-    ${tel ? `<a class="btn-wa" href="${wa(tel)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : ''}`);
+    ${tel ? `<a class="btn-wa" href="${wa(tel)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : ''}
+    ${r ? `<div class="row" style="justify-content:center;margin-top:10px"><button data-act="edit" data-id="${r.id}">✏️ Editar pedido</button></div>` : ''}`);
 });
 
 $('btnPrint').onclick = () => state.numbers && exportPNG(state);

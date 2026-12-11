@@ -162,6 +162,45 @@ export async function reject(id) {
   await B.update(u);
 }
 
+// Muda nome, telefone e/ou números de um pedido (mantém o status: pendente, aprovado ou recusado)
+export async function editRequest(id, { name, phone, numbers }) {
+  const r = await B.get('requests/' + id);
+  if (!r) throw new Error('Pedido não encontrado.');
+  name = String(name ?? r.name).trim().replace(/\s+/g, ' ');
+  phone = String(phone ?? r.phone).replace(/\D/g, '');
+  const nums = [...new Set((numbers ?? r.numbers).map(Number))].sort((a, b) => a - b);
+  if (name.length < 2 || name.length > 60) throw new Error('Nome deve ter de 2 a 60 letras.');
+  if (phone.length < 10 || phone.length > 11) throw new Error('Telefone inválido. Use DDD + número.');
+  if (!nums.length) throw new Error('O pedido precisa de pelo menos 1 número. Para tirar tudo, use Excluir.');
+  if (nums.some(n => !Number.isInteger(n) || n < 1 || n > TOTAL)) throw new Error(`Os números vão de 1 a ${TOTAL}.`);
+  const current = (await B.get('numbers')) || {};
+  const taken = nums.filter(n => current[key(n)] && current[key(n)].req !== id);
+  if (taken.length) throw new Error(`Já são de outra pessoa: ${taken.join(', ')}`);
+  const total = price(nums.length);
+  const u = {
+    [`requests/${id}/name`]: name, [`requests/${id}/phone`]: phone,
+    [`requests/${id}/numbers`]: nums, [`requests/${id}/total`]: total,
+    [`status/${id}/name`]: name, [`status/${id}/numbers`]: nums, [`status/${id}/total`]: total,
+  };
+  // solta os números antigos deste pedido
+  Object.entries(current).forEach(([k, v]) => { if (v.req === id && !nums.includes(+k.slice(1))) u['numbers/' + k] = null; });
+  // marca os novos (pedido recusado não ocupa números)
+  if (r.status !== 'rejected') {
+    const s = r.status === 'approved' ? 'sold' : 'pending';
+    nums.forEach(n => { u['numbers/' + key(n)] = { s, name, phone: maskPhone(phone), req: id }; });
+  }
+  await B.update(u);
+  return { total, numbers: nums };
+}
+
+// Apaga um pedido de vez e libera os números dele
+export async function deleteRequest(id) {
+  const current = (await B.get('numbers')) || {};
+  const u = { ['requests/' + id]: null, ['status/' + id]: null };
+  Object.entries(current).forEach(([k, v]) => { if (v.req === id) u['numbers/' + k] = null; });
+  await B.update(u);
+}
+
 export async function runDraw(numbersArr) {
   const sold = numbersArr.filter(x => x.s === 'sold');
   if (!sold.length) throw new Error('Nenhum número vendido (aprovado) para sortear.');
