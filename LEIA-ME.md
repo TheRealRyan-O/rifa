@@ -14,7 +14,8 @@ Enquanto o Firebase não estiver configurado, o site roda em **modo demonstraç�
 3. Menu **Build → Authentication → Vamos começar → E-mail/senha → Ativar**.
    Depois, aba **Users → Adicionar usuário**: coloque o e-mail e a senha do admin.
 4. **Realtime Database → aba Regras**: apague tudo, cole o conteúdo de `database.rules.json`,
-   troque as 4 ocorrências de `SEU-EMAIL@gmail.com` pelo e-mail do admin e clique em **Publicar**.
+   troque as 5 ocorrências de `UID-DO-ADMIN` pelo **UID do usuário** criado no passo 3
+   (coluna "UID do usuário" em Authentication → Users) e clique em **Publicar**.
 5. **⚙️ Configurações do projeto → Seus apps → ícone Web `</>`** → registre o app →
    copie os valores do `firebaseConfig` para o arquivo `firebase-config.js`.
 6. **Authentication → Settings → Domínios autorizados → Adicionar domínio**: `SEU-USUARIO.github.io`.
