@@ -1,0 +1,5 @@
+# dados dos participantes (nomes e telefones) — nunca subir para o GitHub
+data.json
+backup-*.json
+node_modules/
+.claude/

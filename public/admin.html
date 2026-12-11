@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rifa — Painel do Administrador</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div id="loginBox" class="card login">
+  <h2>🔐 Painel do Administrador</h2>
+  <input type="password" id="pwd" placeholder="Senha do admin" autofocus>
+  <button class="primary" id="btnLogin">Entrar</button>
+  <div id="loginMsg"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div>
+      <h1>🛠️ Painel do Administrador</h1>
+      <div class="prices"><span class="price-tag">1 = R$ 5,00</span><span class="price-tag">3 = R$ 10,00</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <main class="layout">
+    <section class="stack">
+      <div class="card">
+        <h2>⏳ Pedidos aguardando aprovação <span id="pendCount" class="badge pending"></span></h2>
+        <div id="pending"></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="legend">
+            <span><i style="background:var(--free)"></i>Disponível</span>
+            <span><i style="background:var(--pending)"></i>Reservado</span>
+            <span><i style="background:var(--sold)"></i>Comprado</span>
+            <span><i style="background:var(--win)"></i>Sorteado</span>
+          </div>
+          <div class="actions">
+            <button id="btnPrint">📸 Printar</button>
+            <button onclick="window.print()">🖨️ Imprimir</button>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="info" id="info">Clique em um número ocupado para ver os dados completos.</div>
+      </div>
+
+      <div class="card no-print">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">👥 Participantes aprovados</h2>
+          <input id="search" placeholder="Buscar nome, telefone ou número" style="max-width:280px">
+        </div>
+        <div style="overflow:auto"><table id="approved"></table></div>
+      </div>
+    </section>
+
+    <aside class="stack side">
+      <div class="card">
+        <h2>🎰 Sorteio</h2>
+        <div class="drawbox">
+          <div class="big" id="drawNum">---</div>
+          <div class="who" id="drawWho"><span class="muted">Somente números comprados (aprovados) participam.</span></div>
+        </div>
+        <button class="gold" id="btnDraw" style="width:100%;font-size:1.15rem;padding:14px">🎲 Rodar sorteio</button>
+      </div>
+
+      <div class="card">
+        <h2>🏆 Histórico de sorteios</h2>
+        <div id="history"><span class="muted">Nenhum sorteio ainda.</span></div>
+      </div>
+
+      <div class="card">
+        <h2>❌ Recusados / cancelados</h2>
+        <div id="rejected"><span class="muted">Nenhum.</span></div>
+      </div>
+
+      <div class="card">
+        <h2>⚠️ Zona de perigo</h2>
+        <p class="muted" style="margin-top:0">Apaga todos os pedidos e sorteios para começar uma nova rifa (um backup é salvo no servidor).</p>
+        <div class="row">
+          <button class="danger" id="btnReset">Zerar rifa</button>
+          <button id="btnLogout">Sair</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script src="/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('rifa_admin') || '';
+let state = null, es = null, rolling = false;
+
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/api/admin/login') logout();
+  if (!r.ok) throw new Error(data.error || 'Erro');
+  return data;
+}
+
+async function login() {
+  try {
+    const d = await api('/api/admin/login', { password: $('pwd').value });
+    token = d.token; sessionStorage.setItem('rifa_admin', token); start();
+  } catch (e) { $('loginMsg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+$('btnLogin').onclick = login;
+$('pwd').addEventListener('keydown', e => e.key === 'Enter' && login());
+
+function logout() {
+  token = ''; sessionStorage.removeItem('rifa_admin');
+  if (es) es.close();
+  $('app').classList.add('hidden'); $('loginBox').classList.remove('hidden');
+}
+$('btnLogout').onclick = logout;
+
+function start() {
+  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden');
+  if (es) es.close();
+  es = connectLive('/api/admin/events?token=' + token, s => { state = s; render(); });
+  es.onerror = async () => {
+    // token inválido (ex.: servidor reiniciou) → volta ao login
+    const r = await fetch('/api/admin/ping', { headers: { 'x-admin-token': token } }).catch(() => null);
+    if (r && r.status === 401) logout();
+  };
+}
+if (token) start();
+
+const pad = n => String(n).padStart(3, '0');
+const fmtPhone = p => p.length === 11 ? `(${p.slice(0,2)}) ${p.slice(2,7)}-${p.slice(7)}` : p.length === 10 ? `(${p.slice(0,2)}) ${p.slice(2,6)}-${p.slice(6)}` : p;
+const wa = p => `https://wa.me/55${p}`;
+
+function render() {
+  const c = countStatus(state.numbers);
+  const approved = state.requests.filter(r => r.status === 'approved');
+  const pending = state.requests.filter(r => r.status === 'pending');
+  const rejected = state.requests.filter(r => r.status === 'rejected');
+  const sum = arr => arr.reduce((a, r) => a + r.total, 0);
+
+  $('stats').innerHTML = `
+    <div class="stat"><b>${c.free}</b><span>Disponíveis</span></div>
+    <div class="stat"><b>${c.pending}</b><span>Reservados</span></div>
+    <div class="stat"><b>${c.sold}</b><span>Vendidos</span></div>
+    <div class="stat"><b>${BRL(sum(approved))}</b><span>Arrecadado</span></div>
+    <div class="stat"><b>${BRL(sum(pending))}</b><span>A receber</span></div>`;
+
+  $('pendCount').textContent = pending.length || '';
+  $('pending').innerHTML = pending.length ? pending.map(r => `
+    <div class="req">
+      <div class="row" style="justify-content:space-between">
+        <div><b>${esc(r.name)}</b> · <a href="${wa(r.phone)}" target="_blank" style="color:#4ade80">${fmtPhone(r.phone)}</a></div>
+        <b style="color:#4ade80">${BRL(r.total)}</b>
+      </div>
+      <div>Números (${r.numbers.length}): ${r.numbers.map(pad).join(', ')}</div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <span class="muted">${new Date(r.createdAt).toLocaleString('pt-BR')}</span>
+        <div class="row">
+          <button class="danger" data-act="reject" data-id="${r.id}">Recusar</button>
+          <button class="ok" data-act="approve" data-id="${r.id}">✔ Aprovar cadastro</button>
+        </div>
+      </div>
+    </div>`).join('') : '<span class="muted">Nenhum pedido pendente. Novos pedidos aparecem aqui em tempo real.</span>';
+
+  renderGrid($('grid'), state.numbers, { winners: new Set(state.draws.map(d => d.number)) });
+  renderApproved(approved);
+
+  $('rejected').innerHTML = rejected.length ? rejected.map(r => `
+    <div class="req"><b>${esc(r.name)}</b> · ${fmtPhone(r.phone)}<br>
+      <span class="muted">${r.numbers.map(pad).join(', ')} · ${BRL(r.total)}</span>
+      <div style="margin-top:6px"><button data-act="approve" data-id="${r.id}">Reativar e aprovar</button></div>
+    </div>`).join('') : '<span class="muted">Nenhum.</span>';
+
+  const h = state.draws.slice().reverse();
+  $('history').innerHTML = h.length ? h.map((d, i) => `
+    <div class="req"><b style="color:var(--win);font-size:1.2rem">${pad(d.number)}</b> — <b>${esc(d.name)}</b> · ${fmtPhone(d.phone)}<br>
+      <span class="muted">${h.length - i}º sorteio · ${new Date(d.at).toLocaleString('pt-BR')}</span></div>`).join('')
+    : '<span class="muted">Nenhum sorteio ainda.</span>';
+
+  if (!rolling && state.draws.length) {
+    const d = state.draws[state.draws.length - 1];
+    $('drawNum').textContent = pad(d.number);
+    $('drawWho').innerHTML = `🏆 <b>${esc(d.name)}</b> · ${fmtPhone(d.phone)}`;
+  }
+}
+
+function renderApproved(list) {
+  const q = $('search').value.trim().toLowerCase();
+  const rows = list.filter(r => !q || r.name.toLowerCase().includes(q) || r.phone.includes(q.replace(/\D/g, '') || '~') || r.numbers.includes(+q));
+  $('approved').innerHTML = `<tr><th>Nome</th><th>Telefone</th><th>Números</th><th>Valor</th><th></th></tr>` +
+    (rows.map(r => `<tr>
+      <td>${esc(r.name)}</td>
+      <td><a href="${wa(r.phone)}" target="_blank" style="color:#4ade80">${fmtPhone(r.phone)}</a></td>
+      <td>${r.numbers.map(pad).join(', ')}</td>
+      <td>${BRL(r.total)}</td>
+      <td><button class="danger" data-act="reject" data-id="${r.id}" style="padding:5px 9px;font-size:.8rem">Cancelar</button></td>
+    </tr>`).join('') || `<tr><td colspan="5" class="muted">Nenhum participante aprovado.</td></tr>`);
+}
+$('search').addEventListener('input', () => state && renderApproved(state.requests.filter(r => r.status === 'approved')));
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const { act, id } = b.dataset;
+  if (act === 'reject' && !confirm('Recusar/cancelar este pedido? Os números voltam a ficar disponíveis.')) return;
+  b.disabled = true;
+  try { await api(`/api/admin/requests/${id}/${act}`); toast(act === 'approve' ? '✔ Cadastro aprovado' : 'Pedido recusado'); }
+  catch (err) { toast(err.message); b.disabled = false; }
+});
+
+$('grid').addEventListener('click', e => {
+  const cell = e.target.closest('.num'); if (!cell) return;
+  const x = state.numbers[+cell.dataset.n - 1];
+  $('info').innerHTML = x.s === 'free' ? `Número <b>${x.n}</b> — disponível.`
+    : `Número <b>${x.n}</b> — <b>${esc(x.name)}</b> · ${fmtPhone(x.phoneFull)} · ${STATUS_TXT[x.s]}`;
+});
+
+$('btnPrint').onclick = () => state && exportPNG(state);
+
+$('btnDraw').onclick = async () => {
+  const pool = state.numbers.filter(x => x.s === 'sold').map(x => x.n);
+  if (!pool.length) return toast('Nenhum número vendido para sortear.');
+  if (!confirm(`Rodar o sorteio entre ${pool.length} números vendidos?`)) return;
+  $('btnDraw').disabled = true; rolling = true;
+  try {
+    const d = await api('/api/admin/draw');
+    $('drawWho').textContent = 'Sorteando...';
+    await rollTo($('drawNum'), pool, d.number);
+    $('drawWho').innerHTML = `🏆 <b>${esc(d.name)}</b> · ${fmtPhone(d.phone)}`;
+  } catch (err) { toast(err.message); }
+  finally { rolling = false; $('btnDraw').disabled = false; }
+};
+
+$('btnReset').onclick = async () => {
+  if (!confirm('Tem certeza? Isso apaga TODOS os pedidos e sorteios.')) return;
+  if (prompt('Digite ZERAR para confirmar') !== 'ZERAR') return;
+  try { await api('/api/admin/reset'); toast('Rifa zerada.'); } catch (err) { toast(err.message); }
+};
+</script>
+</body>
+</html>
