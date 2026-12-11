@@ -5,7 +5,7 @@
 
     "numbers": {
       ".read": true,
-      ".write": "auth != null && auth.token.email == 'SEU-EMAIL@gmail.com'",
+      ".write": "auth != null && auth.uid == 'UID-DO-ADMIN'",
       "$n": {
         ".write": "!data.exists() && newData.child('s').val() == 'pending' && newData.child('req').isString() && !root.child('requests').child(newData.child('req').val()).exists() && newData.parent().parent().child('requests').child(newData.child('req').val()).child('status').val() == 'pending'",
         ".validate": "$n.matches(/^n([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)$/) && newData.hasChildren(['s', 'name', 'phone', 'req']) && (newData.child('s').val() == 'pending' || newData.child('s').val() == 'sold') && newData.child('phone').isString() && newData.child('phone').val().length <= 20"
@@ -13,8 +13,8 @@
     },
 
     "requests": {
-      ".read": "auth != null && auth.token.email == 'SEU-EMAIL@gmail.com'",
-      ".write": "auth != null && auth.token.email == 'SEU-EMAIL@gmail.com'",
+      ".read": "auth != null && auth.uid == 'UID-DO-ADMIN'",
+      ".write": "auth != null && auth.uid == 'UID-DO-ADMIN'",
       "$id": {
         ".write": "!data.exists() && newData.child('status').val() == 'pending'",
         ".validate": "newData.hasChildren(['name', 'phone', 'numbers', 'total', 'status', 'createdAt']) && newData.child('name').isString() && newData.child('name').val().length >= 3 && newData.child('name').val().length <= 60 && newData.child('phone').isString() && newData.child('phone').val().matches(/^[0-9]+$/) && newData.child('phone').val().length >= 10 && newData.child('phone').val().length <= 11 && newData.child('total').isNumber()"
@@ -22,7 +22,7 @@
     },
 
     "status": {
-      ".write": "auth != null && auth.token.email == 'SEU-EMAIL@gmail.com'",
+      ".write": "auth != null && auth.uid == 'UID-DO-ADMIN'",
       "$id": {
         ".read": true,
         ".write": "!data.exists() && newData.child('status').val() == 'pending' && newData.parent().parent().child('requests').child($id).exists()"
@@ -31,7 +31,7 @@
 
     "draws": {
       ".read": true,
-      ".write": "auth != null && auth.token.email == 'SEU-EMAIL@gmail.com'"
+      ".write": "auth != null && auth.uid == 'UID-DO-ADMIN'"
     }
   }
 }

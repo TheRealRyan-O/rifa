@@ -124,7 +124,7 @@ onAuth(user => {
     onDraws(d => { state.draws = d; render(); }),
     onRequests(r => { state.requests = r; render(); }, () => {
       adminLogout();
-      $('loginMsg').innerHTML = '<div class="msg err">Esta conta não tem permissão de administrador. Confira o e-mail nas regras do Firebase.</div>';
+      $('loginMsg').innerHTML = '<div class="msg err">Esta conta não tem permissão de administrador. Confira o UID do admin nas regras do Firebase.</div>';
     }),
   );
 });
