@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rifa — Escolha seus números</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="demoBar" class="demo-bar hidden">⚠️ Modo demonstração: o Firebase ainda não foi configurado. Os dados ficam só neste navegador.</div>
@@ -21,25 +21,7 @@
 
 <div id="drawBanner" class="banner hidden"></div>
 
-<main class="layout">
-  <section class="card">
-    <div class="toolbar">
-      <div class="legend">
-        <span><i style="background:var(--free)"></i>Disponível</span>
-        <span><i style="background:var(--sel)"></i>Selecionado</span>
-        <span><i style="background:var(--pending)"></i>Reservado</span>
-        <span><i style="background:var(--sold)"></i>Comprado</span>
-        <span><i style="background:var(--win)"></i>Sorteado</span>
-      </div>
-      <div class="actions no-print">
-        <button id="btnPrint" title="Baixa uma imagem com os números disponíveis e comprados">📸 Printar</button>
-        <button onclick="window.print()">🖨️ Imprimir</button>
-      </div>
-    </div>
-    <div class="grid" id="grid"><span class="muted">Carregando números...</span></div>
-    <div class="info" id="info">Toque nos números livres para escolher. Toque em um número ocupado para ver de quem é.</div>
-  </section>
-
+<main class="layout cart-first">
   <aside class="card side stack">
     <h2>🛒 Seu pedido</h2>
     <label for="typed" class="muted" style="margin-bottom:-6px">Já sabe os números? Digite aqui:</label>
@@ -74,11 +56,29 @@
     <h2 style="margin-top:8px">📋 Meus pedidos</h2>
     <div id="mine"><span class="muted">Você ainda não fez pedidos neste aparelho.</span></div>
   </aside>
+
+  <section class="card">
+    <div class="toolbar">
+      <div class="legend">
+        <span><i style="background:var(--free)"></i>Disponível</span>
+        <span><i style="background:var(--sel)"></i>Selecionado</span>
+        <span><i style="background:var(--pending)"></i>Reservado</span>
+        <span><i style="background:var(--sold)"></i>Comprado</span>
+        <span><i style="background:var(--win)"></i>Sorteado</span>
+      </div>
+      <div class="actions no-print">
+        <button id="btnPrint" title="Baixa uma imagem com os números disponíveis e comprados">📸 Printar</button>
+        <button onclick="window.print()">🖨️ Imprimir</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"><span class="muted">Carregando números...</span></div>
+    <div class="info" id="info">Toque nos números livres para escolher. Toque em um número ocupado para ver de quem é.</div>
+  </section>
 </main>
 
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script type="module">
-import { DEMO, TOTAL, onNumbers, onDraws, onStatus, createRequest } from './db.js?v=6';
+import { DEMO, TOTAL, onNumbers, onDraws, onStatus, createRequest } from './db.js?v=7';
 
 const $ = id => document.getElementById(id);
 if (DEMO) $('demoBar').classList.remove('hidden');

@@ -23,7 +23,9 @@ h2{font-size:1.1rem;margin-bottom:10px}
 .stat b{display:block;font-size:1.3rem}
 .stat span{font-size:.75rem;opacity:.85}
 .layout{display:grid;grid-template-columns:1fr 360px;gap:18px;padding:18px;max-width:1400px;margin:0 auto}
-@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.layout.cart-first{grid-template-columns:360px 1fr}
+.cart-first > .side{align-self:start}
+@media (max-width:980px){.layout,.layout.cart-first{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
